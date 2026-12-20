@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import math
+import os
 import re
 
-import litellm
+import httpx
 import numpy as np
 
 from app.core.config import Settings, get_settings
@@ -71,12 +72,39 @@ class EmbeddingClient:
             return [_local_hash_embed(t, self.dim) for t in texts]
 
         try:
-            kwargs = {"model": self._model_string(), "input": texts}
-            if self.provider == "openai":
-                kwargs["dimensions"] = self.dim
-            resp = await litellm.aembedding(**kwargs)
-            vectors = [item["embedding"] for item in resp.data]
-            # Normalize length if provider ignores dimensions
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                if self.provider == "openai":
+                    api_key = self.settings.openai_api_key or os.getenv("OPENAI_API_KEY", "")
+                    r = await client.post(
+                        "https://api.openai.com/v1/embeddings",
+                        headers={"Authorization": f"Bearer {api_key}"},
+                        json={
+                            "model": self.settings.embedding_model,
+                            "input": texts,
+                            "dimensions": self.dim,
+                        },
+                    )
+                    r.raise_for_status()
+                    vectors = [item["embedding"] for item in r.json()["data"]]
+                elif self.provider == "gemini":
+                    api_key = self.settings.gemini_api_key or os.getenv("GEMINI_API_KEY", "")
+                    r = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:batchEmbedContents?key={api_key}",
+                        json={
+                            "requests": [
+                                {
+                                    "model": "models/text-embedding-004",
+                                    "content": {"parts": [{"text": t}]},
+                                }
+                                for t in texts
+                            ]
+                        },
+                    )
+                    r.raise_for_status()
+                    vectors = [e["values"] for e in r.json()["embeddings"]]
+                else:
+                    return [_local_hash_embed(t, self.dim) for t in texts]
+
             if vectors and len(vectors[0]) != self.dim:
                 self.dim = len(vectors[0])
             return vectors
