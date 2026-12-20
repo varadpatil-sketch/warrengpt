@@ -142,7 +142,13 @@ export interface HealthStatus {
   indexed_documents: number;
 }
 
-export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL ||
+  (typeof window !== "undefined" &&
+  window.location.hostname !== "localhost" &&
+  window.location.hostname !== "127.0.0.1"
+    ? ""
+    : "http://localhost:8001");
 
 export type UserRole = "admin" | "analyst";
 
@@ -176,10 +182,28 @@ export function saveStoredAuth(token: string, user: AuthUser): void {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const [raw] = token.split(".");
+    if (!raw) return true;
+    const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+    const json = atob(b64.padEnd(b64.length + ((4 - (b64.length % 4)) % 4), "="));
+    const payload = JSON.parse(json);
+    return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now();
+  } catch {
+    return true;
+  }
+}
+
 export function getAuthHeaders(): Record<string, string> {
   if (typeof window === "undefined") return {};
   const token = localStorage.getItem(TOKEN_KEY);
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  if (!token) return {};
+  if (isTokenExpired(token)) {
+    localStorage.removeItem(TOKEN_KEY);
+    return {};
+  }
+  return { Authorization: `Bearer ${token}` };
 }
 
 export async function loginUser(email: string, password: string): Promise<{ access_token: string; user: AuthUser }> {

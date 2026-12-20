@@ -293,6 +293,21 @@ export default function EquityIQApp() {
           }
           setActiveNav(sec);
         }}
+        onNewChat={() => {
+          setChatCompanyFocus(null);
+          setChatSeedPrompt(undefined);
+          setChatSeedMode("fast");
+          setChatSessionKey((k) => k + 1);
+          setActiveNav("home");
+        }}
+        sessions={sessions}
+        onSelectSession={(s) =>
+          openChatWithPrompt(
+            s.query,
+            s.ticker,
+            s.type === "12-Agent Workflow" ? "deep" : "fast"
+          )
+        }
         userRole={authUser.role}
       />
 

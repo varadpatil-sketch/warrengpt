@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import math
+import time
 from datetime import UTC, datetime, timedelta
 
 import numpy as np
@@ -313,12 +314,23 @@ def _fetch_yfinance_sync(ticker: str) -> MarketSnapshot:
     )
 
 
+_SNAPSHOT_CACHE: dict[str, tuple[float, MarketSnapshot]] = {}
+_SNAPSHOT_TTL_SECONDS = 180
+
+
 async def get_market_snapshot(ticker: str, allow_live: bool = True) -> MarketSnapshot:
-    """Fetch live yfinance market snapshot & technicals for NSE/BSE stocks, falling back gracefully if unavailable."""
+    """Fetch live yfinance market snapshot & technicals for NSE/BSE stocks with 3-min TTL cache."""
     if not allow_live:
         return _synthetic_snapshot(ticker)
+    norm = normalize_indian_ticker(ticker)
+    now = time.monotonic()
+    cached = _SNAPSHOT_CACHE.get(norm)
+    if cached and now < cached[0]:
+        return cached[1]
     try:
-        return await asyncio.wait_for(asyncio.to_thread(_fetch_yfinance_sync, ticker), timeout=8.0)
+        snap = await asyncio.wait_for(asyncio.to_thread(_fetch_yfinance_sync, norm), timeout=8.0)
+        _SNAPSHOT_CACHE[norm] = (now + _SNAPSHOT_TTL_SECONDS, snap)
+        return snap
     except Exception as exc:
-        logger.warning("yfinance_fetch_fallback", ticker=normalize_indian_ticker(ticker), error=str(exc))
-        return _synthetic_snapshot(ticker)
+        logger.warning("yfinance_fetch_fallback", ticker=norm, error=str(exc))
+        return _synthetic_snapshot(norm)

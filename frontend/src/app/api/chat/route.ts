@@ -3,7 +3,10 @@ import type { EquityDashboardData } from "@/components/EquityDashboardWidget";
 
 export const maxDuration = 30;
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
+const BACKEND_URL =
+  process.env.BACKEND_INTERNAL_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "http://localhost:8001";
 
 interface BackendCitation {
   citation_id: string;
@@ -56,18 +59,29 @@ export async function POST(req: Request) {
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (authHeader) headers["Authorization"] = authHeader;
 
-      const resp = await fetch(`${BACKEND_URL}/api/v1/chat`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          ticker,
-          messages: backendMessages,
-          top_k: 4,
-          include_live_market: true,
-        }),
+      const reqBody = JSON.stringify({
+        ticker,
+        messages: backendMessages,
+        top_k: 3,
+        include_live_market: true,
       });
 
-      if (!resp.ok) {
+      let resp = await fetch(`${BACKEND_URL}/api/v1/chat/stream`, {
+        method: "POST",
+        headers,
+        body: reqBody,
+      });
+
+      // If a stale/expired token was sent, retry cleanly as default Analyst session
+      if (resp.status === 401 && authHeader) {
+        resp = await fetch(`${BACKEND_URL}/api/v1/chat/stream`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: reqBody,
+        });
+      }
+
+      if (!resp.ok || !resp.body) {
         const errText = await resp.text();
         const errId = `err-${Date.now()}`;
         writer.write({ type: "text-start", id: errId });
@@ -81,43 +95,65 @@ export async function POST(req: Request) {
         return;
       }
 
-      const data: {
-        ticker: string;
-        reply: string;
-        citations: BackendCitation[];
-        llm_provider: string;
-        dashboard?: EquityDashboardData | null;
-      } = await resp.json();
-
-      if (data.dashboard) {
-        writer.write({
-          type: "data-dashboard",
-          data: data.dashboard,
-        });
-      }
-
-      if (data.citations?.length) {
-        writer.write({
-          type: "data-citations",
-          data: {
-            ticker: data.ticker,
-            provider: data.llm_provider,
-            citations: data.citations,
-          },
-        });
-      }
-
       const textId = `txt-${Date.now()}`;
-      writer.write({ type: "text-start", id: textId });
+      let textStarted = false;
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
 
-      // Stream tokens in small chunks for responsive Vercel AI SDK typing UX
-      const tokens = data.reply.split(/(\s+)/);
-      for (let i = 0; i < tokens.length; i += 3) {
-        const chunk = tokens.slice(i, i + 3).join("");
-        writer.write({ type: "text-delta", id: textId, delta: chunk });
-        await new Promise((r) => setTimeout(r, 12));
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split(/\r?\n\r?\n/);
+        buffer = events.pop() || "";
+
+        for (const ev of events) {
+          const line = ev
+            .split(/\r?\n/)
+            .find((l) => l.startsWith("data: "));
+          if (!line) continue;
+          try {
+            const parsed = JSON.parse(line.slice(6));
+            if (parsed.type === "dashboard" && parsed.data) {
+              writer.write({ type: "data-dashboard", data: parsed.data });
+            } else if (parsed.type === "citations" && parsed.citations?.length) {
+              writer.write({
+                type: "data-citations",
+                data: {
+                  ticker: parsed.ticker || ticker,
+                  provider: parsed.provider || "gemini",
+                  citations: parsed.citations,
+                },
+              });
+            } else if (parsed.type === "delta" && typeof parsed.text === "string") {
+              if (!textStarted) {
+                writer.write({ type: "text-start", id: textId });
+                textStarted = true;
+              }
+              // Smooth ChatGPT-like pacing even when backend emits large chunks or cache hits
+              const pieces = parsed.text.split(/(\s+)/);
+              if (pieces.length <= 4) {
+                writer.write({ type: "text-delta", id: textId, delta: parsed.text });
+              } else {
+                for (let i = 0; i < pieces.length; i += 3) {
+                  const sub = pieces.slice(i, i + 3).join("");
+                  if (sub) {
+                    writer.write({ type: "text-delta", id: textId, delta: sub });
+                    await new Promise((r) => setTimeout(r, 14));
+                  }
+                }
+              }
+            }
+          } catch {
+            // ignore malformed SSE chunk
+          }
+        }
       }
 
+      if (!textStarted) {
+        writer.write({ type: "text-start", id: textId });
+      }
       writer.write({ type: "text-end", id: textId });
       writer.write({ type: "finish" });
     },

@@ -3,8 +3,7 @@
 import React from "react";
 import {
   Sparkles,
-  MessageSquareText,
-  Bot,
+  MessageSquare,
   History,
   Library,
   Building2,
@@ -13,6 +12,7 @@ import {
   FileCheck2,
   Activity,
   BrainCircuit,
+  SquarePen,
 } from "lucide-react";
 
 export type NavSection =
@@ -27,11 +27,22 @@ export type NavSection =
 
 import { UserRole } from "@/lib/api";
 
+export interface SidebarChatSession {
+  id: string;
+  type: "RAG Copilot" | "12-Agent Workflow";
+  ticker: string;
+  query: string;
+  time: string;
+}
+
 interface SidebarProps {
   active: NavSection;
   onSelect: (section: NavSection) => void;
   userRole?: UserRole;
   collapsed?: boolean;
+  onNewChat?: () => void;
+  sessions?: SidebarChatSession[];
+  onSelectSession?: (session: SidebarChatSession) => void;
 }
 
 const NAV_GROUPS: Array<{
@@ -61,7 +72,15 @@ const NAV_GROUPS: Array<{
   },
 ];
 
-export function Sidebar({ active, onSelect, userRole = "analyst", collapsed = false }: SidebarProps) {
+export function Sidebar({
+  active,
+  onSelect,
+  userRole = "analyst",
+  collapsed = false,
+  onNewChat,
+  sessions = [],
+  onSelectSession,
+}: SidebarProps) {
   if (collapsed) return null;
   const visibleGroups = NAV_GROUPS.map((g) => ({
     ...g,
@@ -91,8 +110,22 @@ export function Sidebar({ active, onSelect, userRole = "analyst", collapsed = fa
         </div>
       </div>
 
-      {/* Clean Minimal Navigation */}
-      <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4">
+      {/* ChatGPT-style New Chat Button */}
+      <div className="px-2.5 pt-3">
+        <button
+          type="button"
+          onClick={() => (onNewChat ? onNewChat() : onSelect("home"))}
+          className="flex w-full items-center justify-between rounded-xl border border-white/[0.1] bg-[#0B0B0B] px-3 py-2 text-xs font-semibold text-[#F1F5F9] transition hover:border-white/[0.2] hover:bg-[#141414]"
+        >
+          <span className="flex items-center gap-2">
+            <SquarePen className="h-3.5 w-3.5 text-[#3B82F6]" />
+            New chat
+          </span>
+        </button>
+      </div>
+
+      {/* Clean Minimal Navigation + Chat History */}
+      <nav className="flex-1 space-y-5 overflow-y-auto px-2.5 py-3">
         {visibleGroups.map((group) => (
           <div key={group.title}>
             <div className="mb-1.5 px-2.5 text-[10px] font-semibold tracking-wider text-slate-500">
@@ -128,6 +161,38 @@ export function Sidebar({ active, onSelect, userRole = "analyst", collapsed = fa
             </div>
           </div>
         ))}
+
+        {/* ChatGPT-style Recent Chats List */}
+        {sessions.length > 0 && (
+          <div>
+            <div className="mb-1.5 flex items-center justify-between px-2.5">
+              <span className="text-[10px] font-semibold tracking-wider text-slate-500">
+                RECENT CHATS
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelect("history")}
+                className="text-[10px] text-[#3B82F6] hover:underline"
+              >
+                All
+              </button>
+            </div>
+            <div className="space-y-0.5">
+              {sessions.slice(0, 7).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => onSelectSession?.(s)}
+                  title={`${s.ticker}: ${s.query}`}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] text-[#94A3B8] transition hover:bg-[#0F0F0F] hover:text-[#F1F5F9]"
+                >
+                  <MessageSquare className="h-3 w-3 shrink-0 text-slate-500" />
+                  <span className="truncate">{s.query}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Bottom Workspace Status */}

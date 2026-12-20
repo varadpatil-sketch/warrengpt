@@ -15,7 +15,7 @@ from app.core.guardrails import check_query_guardrail, sanitize_output_for_analy
 from app.core.llm import LLMClient
 from app.eval.evaluator import evaluate_research_output
 from app.schemas.research import AgentTraceEvent, ResearchRequest, ResearchResponse
-from app.tools.indian_stocks import normalize_indian_ticker
+from app.tools.indian_stocks import detect_ticker_from_message, normalize_indian_ticker
 from app.tools.pdf_report import generate_investment_memo_pdf
 
 router = APIRouter(prefix="/api/v1/research", tags=["Multi-Agent Research"])
@@ -91,7 +91,7 @@ async def run_research(
 ) -> ResearchResponse:
     t0 = time.perf_counter()
     req_id = str(uuid.uuid4())[:12]
-    norm_ticker = normalize_indian_ticker(payload.ticker)
+    norm_ticker = detect_ticker_from_message(payload.query, payload.ticker)
 
     decision = check_query_guardrail(payload.query, user.role)
     if not decision.allowed:
@@ -150,7 +150,7 @@ async def stream_research(
     user: UserContext = Depends(get_current_user),
 ):
     """Stream 12-agent LangGraph node progress and final ResearchResponse over SSE."""
-    norm_ticker = normalize_indian_ticker(payload.ticker)
+    norm_ticker = detect_ticker_from_message(payload.query, payload.ticker)
     decision = check_query_guardrail(payload.query, user.role)
     if not decision.allowed:
         get_audit_log().record(

@@ -364,3 +364,25 @@ def normalize_indian_ticker(ticker: str, default_exchange: str = "NSE") -> str:
         return f"{t}.BO"
     return f"{t}.NS"
 
+
+def detect_ticker_from_message(text: str, fallback_ticker: str) -> str:
+    """Detect an NSE/BSE ticker or company name mentioned inside a user query."""
+    upper = text.upper()
+    m = re.search(r"\b([A-Z0-9&-]{2,15}\.(?:NS|BO))\b", upper)
+    if m:
+        return m.group(1)
+
+    for sym, name, _ in BUILTIN_INDIAN_STOCKS:
+        if re.search(rf"\b{re.escape(sym)}\b", upper):
+            return f"{sym}.NS"
+        clean_name = re.sub(r"\s+(LIMITED|LTD\.?|INDIA|CORP\.?)\b", "", name.upper()).strip()
+        if len(clean_name) >= 4 and clean_name in upper:
+            return f"{sym}.NS"
+
+    # Also check synced universe stocks for longer company names
+    for st in get_indian_universe()._stocks:
+        if re.search(rf"\b{re.escape(st.symbol)}\b", upper) and len(st.symbol) >= 4:
+            return st.nse_ticker
+
+    return normalize_indian_ticker(fallback_ticker)
+

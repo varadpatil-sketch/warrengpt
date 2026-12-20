@@ -33,3 +33,18 @@ body {
   background: #242424;
   border-radius: 3px;
 }
+
+@keyframes eqFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-eq-fade {
+  animation: eqFadeSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}

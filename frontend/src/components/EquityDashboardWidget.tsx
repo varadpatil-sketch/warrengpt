@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   BarChart3,
@@ -144,6 +144,12 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
   const [wacc, setWacc] = useState(11.5);
   const [terminalGrowth, setTerminalGrowth] = useState(4.5);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [barsReady, setBarsReady] = useState(false);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setBarsReady(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const currencySymbol = data.currency === "USD" ? "$" : "₹";
   const verdictText = data.verdict || "HOLD";
@@ -637,7 +643,10 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
 
         {/* 3 Highlighted Price & Target KPI Tiles */}
         <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/[0.07] bg-[#0F0F0F] px-3.5 py-2.5">
+          <div
+            className="animate-eq-fade rounded-xl border border-white/[0.07] bg-[#0F0F0F] px-3.5 py-2.5"
+            style={{ animationDelay: "60ms" }}
+          >
             <div className="text-[11px] text-[#94A3B8]">Current Price</div>
             <div className="mt-0.5 flex items-baseline gap-2">
               <span className="font-mono text-lg font-bold text-[#F1F5F9]">
@@ -659,7 +668,10 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/[0.07] px-3.5 py-2.5">
+          <div
+            className="animate-eq-fade rounded-xl border border-[#3B82F6]/30 bg-[#3B82F6]/[0.07] px-3.5 py-2.5"
+            style={{ animationDelay: "130ms" }}
+          >
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#93C5FD]">
               <Target className="h-3.5 w-3.5" />
               Estimated Price Target
@@ -675,7 +687,10 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.07] bg-[#0F0F0F] px-3.5 py-2.5">
+          <div
+            className="animate-eq-fade rounded-xl border border-white/[0.07] bg-[#0F0F0F] px-3.5 py-2.5"
+            style={{ animationDelay: "200ms" }}
+          >
             <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
               Potential Upside / Downside
               <BeginnerTip text="How much higher or lower the estimated fair value is compared to today's market price." />
@@ -702,7 +717,10 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
 
         {/* Beginner Takeaway One-Liner */}
         {data.beginner_summary && (
-          <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/[0.06] bg-[#111111] px-3 py-2 text-xs text-[#CBD5E1]">
+          <div
+            className="animate-eq-fade mt-3 flex items-start gap-2 rounded-xl border border-white/[0.06] bg-[#111111] px-3 py-2 text-xs text-[#CBD5E1]"
+            style={{ animationDelay: "260ms" }}
+          >
             <span className="mt-0.5 shrink-0 rounded bg-[#3B82F6]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#60A5FA]">
               Takeaway
             </span>
@@ -818,11 +836,14 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
       </div>
 
       {/* 3. TAB CONTENT */}
-      <div className="p-4">
+      <div key={activeTab} className="animate-eq-fade p-4">
         {activeTab === "overview" && (
           <div className="space-y-4">
             {/* 52-Week Range + Target Marker */}
-            <div className="rounded-xl border border-white/[0.06] bg-[#0E0E0E] p-3.5">
+            <div
+              className="animate-eq-fade rounded-xl border border-white/[0.06] bg-[#0E0E0E] p-3.5"
+              style={{ animationDelay: "300ms" }}
+            >
               <div className="mb-2 flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-medium text-[#CBD5E1]">
                   52-Week Price Range vs. Target
@@ -848,8 +869,8 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
                 />
                 {/* Current Price Marker */}
                 <div
-                  className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#3B82F6] shadow"
-                  style={{ left: `${rangeCalc.currentPct}%` }}
+                  className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[#3B82F6] shadow transition-all duration-700 ease-out"
+                  style={{ left: barsReady ? `${rangeCalc.currentPct}%` : "0%" }}
                   title={`Current: ${currencySymbol}${data.current_price}`}
                 />
                 {/* Target Price Pin */}
@@ -885,9 +906,11 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                   <div
-                    className="h-full rounded-full bg-[#3B82F6]"
+                    className="h-full rounded-full bg-[#3B82F6] transition-all duration-700 ease-out"
                     style={{
-                      width: `${clamp(((data.pe_ratio ?? 25) / 50) * 100, 12, 100)}%`,
+                      width: barsReady
+                        ? `${clamp(((data.pe_ratio ?? 25) / 50) * 100, 12, 100)}%`
+                        : "0%",
                     }}
                   />
                 </div>

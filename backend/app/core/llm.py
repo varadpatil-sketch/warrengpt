@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -55,6 +56,7 @@ class LLMClient:
         system_prompt: str,
         user_prompt: str,
         temperature: float | None = None,
+        max_tokens: int | None = None,
         fallback_content: str = "",
     ) -> LLMResponse:
         """Execute an LLM completion with automatic graceful fallback."""
@@ -75,6 +77,8 @@ class LLMClient:
             ],
             "temperature": temperature if temperature is not None else self.settings.llm_temperature,
         }
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
         if self.provider == "ollama":
             kwargs["api_base"] = self.settings.ollama_base_url
 
@@ -100,4 +104,48 @@ class LLMClient:
                 provider="mock_fallback",
                 usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
             )
+
+    async def stream(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        fallback_content: str = "",
+    ) -> AsyncIterator[str]:
+        """Stream token deltas from the configured LLM with graceful fallback."""
+        if self.provider == "mock":
+            if fallback_content:
+                yield fallback_content
+            return
+
+        model = self._model_string()
+        kwargs: dict[str, Any] = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "temperature": temperature if temperature is not None else self.settings.llm_temperature,
+            "stream": True,
+        }
+        if max_tokens is not None:
+            kwargs["max_tokens"] = max_tokens
+        if self.provider == "ollama":
+            kwargs["api_base"] = self.settings.ollama_base_url
+
+        emitted = False
+        try:
+            resp = await litellm.acompletion(**kwargs)
+            async for chunk in resp:
+                delta = ""
+                if chunk.choices:
+                    delta = getattr(chunk.choices[0].delta, "content", "") or ""
+                if delta:
+                    emitted = True
+                    yield delta
+        except Exception as exc:
+            logger.warning("llm_stream_failed_using_fallback", provider=self.provider, error=str(exc))
+            if not emitted and fallback_content:
+                yield fallback_content
 

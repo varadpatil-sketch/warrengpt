@@ -45,7 +45,7 @@ def _b64url_decode(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + pad)
 
 
-def create_access_token(user: UserContext, ttl_seconds: int = 86400) -> str:
+def create_access_token(user: UserContext, ttl_seconds: int = 604800) -> str:
     payload = {
         "sub": user.email,
         "name": user.name,

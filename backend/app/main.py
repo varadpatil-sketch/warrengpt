@@ -23,7 +23,8 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
 
     is_test = settings.app_env == "test" or bool(os.getenv("PYTEST_CURRENT_TEST"))
-    retriever = HybridRetriever(settings=settings, in_memory=is_test)
+    use_in_memory = is_test or (bool(os.getenv("VERCEL")) and not settings.qdrant_url)
+    retriever = HybridRetriever(settings=settings, in_memory=use_in_memory)
     await seed_default_corpus(retriever)
     await get_indian_universe().sync_nse_master()
 

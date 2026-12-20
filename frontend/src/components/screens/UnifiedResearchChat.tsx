@@ -29,7 +29,7 @@ import {
   streamResearch,
   UserRole,
 } from "@/lib/api";
-import { RichMarkdown } from "@/components/RichMarkdown";
+import { SmoothRichMarkdown } from "@/components/SmoothRichMarkdown";
 import { InvestmentMemo } from "@/components/InvestmentMemo";
 import {
   EquityDashboardData,
@@ -180,6 +180,7 @@ export function UnifiedResearchChat({
   const [showEvidenceDrawer, setShowEvidenceDrawer] = useState(false);
   const [headline, setHeadline] = useState(SESSION_HEADLINES[0]);
   const [suggestionOffset, setSuggestionOffset] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, "up" | "down" | null>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -199,25 +200,20 @@ export function UnifiedResearchChat({
   useEffect(() => {
     try {
       const existing = sessionStorage.getItem("equityiq_session_headline_idx");
-      if (existing !== null) {
-        const idx = Number(existing);
-        if (!Number.isNaN(idx) && SESSION_HEADLINES[idx]) {
-          setHeadline(SESSION_HEADLINES[idx]);
-          return;
-        }
+      if (existing !== null && SESSION_HEADLINES[Number(existing)]) {
+        setHeadline(SESSION_HEADLINES[Number(existing)]);
+      } else {
+        const lastRaw = localStorage.getItem("equityiq_last_headline_idx");
+        const lastIdx = lastRaw !== null ? Number(lastRaw) : -1;
+        const nextIdx = (Number.isNaN(lastIdx) ? 0 : lastIdx + 1) % SESSION_HEADLINES.length;
+        sessionStorage.setItem("equityiq_session_headline_idx", String(nextIdx));
+        localStorage.setItem("equityiq_last_headline_idx", String(nextIdx));
+        setHeadline(SESSION_HEADLINES[nextIdx]);
       }
-      const lastRaw = localStorage.getItem("equityiq_last_headline_idx");
-      const lastIdx = lastRaw !== null ? Number(lastRaw) : -1;
-      const nextIdx = (Number.isNaN(lastIdx) ? 0 : lastIdx + 1) % SESSION_HEADLINES.length;
-      sessionStorage.setItem("equityiq_session_headline_idx", String(nextIdx));
-      localStorage.setItem("equityiq_last_headline_idx", String(nextIdx));
-      setHeadline(SESSION_HEADLINES[nextIdx]);
     } catch {
       // ignore storage errors
     }
-  }, []);
 
-  useEffect(() => {
     try {
       const lastRaw = localStorage.getItem("equityiq_suggestion_offset");
       const lastOffset = lastRaw !== null ? Number(lastRaw) : -3;
@@ -229,6 +225,8 @@ export function UnifiedResearchChat({
     } catch {
       setSuggestionOffset(Math.floor(Math.random() * SUGGESTED_ACTION_POOL.length));
     }
+
+    setHydrated(true);
   }, []);
 
   const companyLabel = companyFocus || ticker.replace(/\.(NS|BO)$/i, "");
@@ -478,7 +476,11 @@ export function UnifiedResearchChat({
   // EMPTY STATE — Exact clean centered layout matching user's screenshot
   if (!hasConversation) {
     return (
-      <div className="mx-auto flex h-[calc(100vh-7.5rem)] max-w-2xl flex-col items-center justify-center px-4">
+      <div
+        className={`mx-auto flex h-[calc(100vh-7.5rem)] max-w-2xl flex-col items-center justify-center px-4 transition-opacity duration-200 ${
+          hydrated || companyFocus ? "opacity-100" : "opacity-0"
+        }`}
+      >
         {companyFocus && (
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#3B82F6]/30 bg-[#3B82F6]/10 px-3 py-1 text-[11px] font-semibold text-[#93C5FD]">
             <span>Focused on {companyFocus}</span>
@@ -695,8 +697,17 @@ export function UnifiedResearchChat({
                     isRunning={isLastAssistant}
                     defaultOpen={isLastAssistant}
                   />
-                  {dashboardData && <EquityDashboardWidget data={dashboardData} />}
-                  {textContent && <RichMarkdown content={textContent} />}
+                  {dashboardData && (
+                    <div className="animate-eq-fade">
+                      <EquityDashboardWidget data={dashboardData} />
+                    </div>
+                  )}
+                  {textContent && (
+                    <SmoothRichMarkdown
+                      content={textContent}
+                      isStreaming={isLastAssistant}
+                    />
+                  )}
                   {!isLastAssistant &&
                     textContent &&
                     renderActionBar(
@@ -709,6 +720,36 @@ export function UnifiedResearchChat({
             </div>
           );
         })}
+
+        {/* Instant feedback while waiting for first streamed token */}
+        {isFastBusy && messages[messages.length - 1]?.role === "user" && (
+          <div className="w-full text-sm leading-relaxed text-[#F1F5F9]">
+            <AgenticThinkingProcess
+              isRunning={true}
+              defaultOpen={true}
+              steps={[
+                {
+                  id: "pending-cap",
+                  label: "Loaded financial research capabilities",
+                  toolCount: 1,
+                  status: "done",
+                },
+                {
+                  id: "pending-inst",
+                  label: "Finding instruments",
+                  toolCount: 1,
+                  status: "done",
+                },
+                {
+                  id: "pending-info",
+                  label: "Gathering financial information",
+                  toolCount: 4,
+                  status: "running",
+                },
+              ]}
+            />
+          </div>
+        )}
 
         {/* Deep Multi-Agent Research Items in the Same Chat */}
         {deepItems.map((item) => {
@@ -750,7 +791,7 @@ export function UnifiedResearchChat({
                 )}
 
                 {item.result && (
-                  <>
+                  <div className="animate-eq-fade">
                     <InvestmentMemo
                       memo={item.result.memo}
                       evaluation={item.result.evaluation}
@@ -764,7 +805,7 @@ export function UnifiedResearchChat({
                       item.result.memo.executive_summary,
                       () => handleSubmit(item.query, "deep")
                     )}
-                  </>
+                  </div>
                 )}
               </div>
             </div>

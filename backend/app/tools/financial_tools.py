@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from typing import Any
 
 import yfinance as yf
@@ -76,19 +77,26 @@ def _fetch_statements_sync(ticker: str) -> dict[str, Any]:
         elif ocf is not None and capex is not None:
             fcf = ocf - abs(capex)
 
+    fin_currency = (info.get("financialCurrency") or "").upper()
+    trade_currency = (info.get("currency") or "INR").upper()
+    fx = 85.5 if (fin_currency == "USD" and trade_currency == "INR") else 1.0
+
+    def _fx(val: float | None) -> float | None:
+        return val * fx if val is not None else None
+
     return {
-        "revenue": revenue,
-        "operating_income": operating_income,
-        "net_income": net_income,
-        "ebitda": ebitda or _safe_float(info.get("ebitda")),
-        "total_debt": total_debt or _safe_float(info.get("totalDebt")),
-        "total_cash": total_cash or _safe_float(info.get("totalCash")),
-        "equity": equity,
-        "current_assets": current_assets,
-        "current_liabilities": current_liabilities,
-        "operating_cash_flow": ocf or _safe_float(info.get("operatingCashflow")),
-        "free_cash_flow": fcf or _safe_float(info.get("freeCashflow")),
-        "enterprise_value": _safe_float(info.get("enterpriseValue")),
+        "revenue": _fx(revenue),
+        "operating_income": _fx(operating_income),
+        "net_income": _fx(net_income),
+        "ebitda": _fx(ebitda or _safe_float(info.get("ebitda"))),
+        "total_debt": _fx(total_debt or _safe_float(info.get("totalDebt"))),
+        "total_cash": _fx(total_cash or _safe_float(info.get("totalCash"))),
+        "equity": _fx(equity),
+        "current_assets": _fx(current_assets),
+        "current_liabilities": _fx(current_liabilities),
+        "operating_cash_flow": _fx(ocf or _safe_float(info.get("operatingCashflow"))),
+        "free_cash_flow": _fx(fcf or _safe_float(info.get("freeCashflow"))),
+        "enterprise_value": _fx(_safe_float(info.get("enterpriseValue"))),
         "shares_outstanding": _safe_float(info.get("sharesOutstanding")),
         "book_value_per_share": _safe_float(info.get("bookValue")),
         "roe": _safe_float(info.get("returnOnEquity")),
@@ -98,9 +106,19 @@ def _fetch_statements_sync(ticker: str) -> dict[str, Any]:
     }
 
 
+_FINANCIALS_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_FINANCIALS_TTL_SECONDS = 180
+
+
 async def get_financial_statements_and_ratios(ticker: str, allow_live: bool = True) -> dict[str, Any]:
     """Retrieve financial statements and compute institutional profitability, leverage, and liquidity ratios."""
     norm = normalize_indian_ticker(ticker)
+    cache_key = f"{norm}|{allow_live}"
+    now = time.monotonic()
+    cached = _FINANCIALS_CACHE.get(cache_key)
+    if cached and now < cached[0]:
+        return cached[1]
+
     base = norm.replace(".NS", "").replace(".BO", "")
     snap = await get_market_snapshot(norm, allow_live=allow_live)
 
@@ -149,7 +167,7 @@ async def get_financial_statements_and_ratios(ticker: str, allow_live: bool = Tr
     ev_to_ebitda = (ev / ebitda) if ebitda and ebitda > 0 else None
     fcf_yield_pct = (fcf / mcap) * 100.0 if mcap else None
 
-    return {
+    result = {
         "ticker": norm,
         "currency": snap.currency,
         "revenue_cr": round(revenue / 1e7, 1),
@@ -174,6 +192,8 @@ async def get_financial_statements_and_ratios(ticker: str, allow_live: bool = Tr
         "market_cap": mcap,
         "shares_outstanding": stmt.get("shares_outstanding") or (mcap / max(1.0, snap.price)),
     }
+    _FINANCIALS_CACHE[cache_key] = (time.monotonic() + _FINANCIALS_TTL_SECONDS, result)
+    return result
 
 
 def compute_dcf_valuation(

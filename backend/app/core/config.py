@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -37,7 +38,7 @@ class Settings(BaseSettings):
     qdrant_url: str = ""
     qdrant_api_key: str = ""
     qdrant_collection: str = "financial_filings"
-    data_dir: Path = Path("./data")
+    data_dir: Path = Path("/tmp/equityiq_data") if os.getenv("VERCEL") else Path("./data")
 
     # SEC EDGAR
     sec_user_agent: str = "AlphaLensAI research@alphalens.example.com"
