@@ -38,7 +38,7 @@ def generate_investment_memo_pdf(
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 16)
     pdf.set_xy(12, 8)
-    pdf.cell(0, 8, _ascii_safe(f"AlphaLens AI | {memo.company_name} ({memo.ticker})"))
+    pdf.cell(0, 8, _ascii_safe(f"WarrenGPT | {memo.company_name} ({memo.ticker})"))
     pdf.set_font("Helvetica", "", 10)
     pdf.set_xy(12, 18)
     pdf.cell(0, 6, _ascii_safe(f"Rating: {memo.rating}   |   Conviction: {memo.conviction}"))

@@ -347,7 +347,7 @@ async def rag_chat(
 
     resp = await llm.complete(
         system_prompt=(
-            "You are EquityIQ Copilot, an institutional equity research assistant. "
+            "You are WarrenGPT Copilot, an institutional equity research assistant. "
             "Answer the user's question concisely using only the provided public filing excerpts and market snapshot. "
             "Strictly answer ONLY what the user asked—do not volunteer unrelated valuation multiples, P/E ratios, or buy/sell recommendations if the user asked specifically about risks, operations, or another focused topic. "
             + cite_instruction
@@ -645,7 +645,7 @@ async def rag_chat_stream(
         chunks: list[str] = []
         async for delta in llm.stream(
             system_prompt=(
-                "You are EquityIQ Copilot, an institutional equity research assistant. "
+                "You are WarrenGPT Copilot, an institutional equity research assistant. "
                 "Answer the user's question concisely using only the provided public filing excerpts and market snapshot. "
                 "Strictly answer ONLY what the user asked—do not volunteer unrelated valuation multiples, P/E ratios, or buy/sell recommendations if the user asked specifically about risks, operations, or another focused topic. "
                 + cite_instruction
@@ -706,7 +706,7 @@ async def rag_chat_stream(
 
 
 class ExportBriefRequest(BaseModel):
-    title: str = "EquityIQ Research Brief"
+    title: str = "WarrenGPT Research Brief"
     ticker: str = "RELIANCE.NS"
     summary: str = ""
     verdict: str | None = None
@@ -738,7 +738,7 @@ async def export_chat_pdf(
     pdf.set_text_color(255, 255, 255)
     pdf.set_font("Helvetica", "B", 15)
     pdf.set_xy(12, 8)
-    pdf.cell(0, 8, _safe(f"EquityIQ Institutional Brief | {payload.ticker}"))
+    pdf.cell(0, 8, _safe(f"WarrenGPT Institutional Brief | {payload.ticker}"))
     pdf.set_font("Helvetica", "", 10)
     pdf.set_xy(12, 18)
     meta = f"Role: {user.role.upper()}"
@@ -773,6 +773,6 @@ async def export_chat_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'attachment; filename="{payload.ticker}_EquityIQ_Brief.pdf"'
+            "Content-Disposition": f'attachment; filename="{payload.ticker}_WarrenGPT_Brief.pdf"'
         },
     )

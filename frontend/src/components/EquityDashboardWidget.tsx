@@ -333,7 +333,7 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${data.ticker}_EquityIQ_Model.csv`;
+    a.download = `${data.ticker}_WarrenGPT_Model.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -348,7 +348,7 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
           ...getAuthHeaders(),
         },
         body: JSON.stringify({
-          title: `${data.company_name} (${data.ticker}) — EquityIQ Research Brief`,
+          title: `${data.company_name} (${data.ticker}) — WarrenGPT Research Brief`,
           ticker: data.ticker,
           summary:
             data.beginner_summary ||
@@ -364,7 +364,7 @@ export function EquityDashboardWidget({ data }: { data: EquityDashboardData }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${data.ticker}_EquityIQ_Brief.pdf`;
+      a.download = `${data.ticker}_WarrenGPT_Brief.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } finally {

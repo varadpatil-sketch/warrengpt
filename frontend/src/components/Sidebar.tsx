@@ -101,7 +101,7 @@ export function Sidebar({
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="text-sm font-bold tracking-tight text-[#F1F5F9]">EquityIQ</span>
+            <span className="text-sm font-bold tracking-tight text-[#F1F5F9]">WarrenGPT</span>
             <span className="rounded bg-[#3B82F6]/15 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[#3B82F6]">
               AI
             </span>

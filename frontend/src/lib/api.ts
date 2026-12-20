@@ -165,7 +165,11 @@ export function getStoredAuth(): { token: string | null; user: AuthUser } {
   if (typeof window === "undefined") {
     return { token: null, user: { email: "analyst@equityiq.ai", name: "Aarav Sharma (Analyst)", role: "analyst" } };
   }
-  const token = localStorage.getItem(TOKEN_KEY);
+  let token = localStorage.getItem(TOKEN_KEY);
+  if (token && isTokenExpired(token)) {
+    localStorage.removeItem(TOKEN_KEY);
+    token = null;
+  }
   const rawUser = localStorage.getItem(USER_KEY);
   if (rawUser) {
     try {

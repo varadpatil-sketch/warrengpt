@@ -74,18 +74,33 @@ export default function EquityIQApp() {
     role: "analyst",
   });
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isAuthRequired, setIsAuthRequired] = useState(false);
+
+  const getUserHistoryKey = (email: string) =>
+    `${HISTORY_STORAGE_KEY}_${email.trim().toLowerCase()}`;
+
+  const loadUserSessions = (email: string): ResearchSessionItem[] => {
+    try {
+      const raw =
+        localStorage.getItem(getUserHistoryKey(email)) ||
+        localStorage.getItem(HISTORY_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return DEFAULT_SESSIONS;
+  };
 
   useEffect(() => {
     const stored = getStoredAuth();
     setAuthUser(stored.user);
-    try {
-      const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) setSessions(parsed);
-      }
-    } catch {
-      // ignore storage errors
+    setSessions(loadUserSessions(stored.user.email));
+    if (!stored.token) {
+      setIsAuthRequired(true);
+      setIsAuthOpen(true);
     }
   }, []);
 
@@ -100,7 +115,7 @@ export default function EquityIQApp() {
     setSessions((prev) => {
       const next = [entry, ...prev.filter((p) => p.query !== query)].slice(0, 25);
       try {
-        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(next));
+        localStorage.setItem(getUserHistoryKey(authUser.email), JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -218,6 +233,7 @@ export default function EquityIQApp() {
             }
             onClearHistory={() => {
               setSessions([]);
+              localStorage.removeItem(getUserHistoryKey(authUser.email));
               localStorage.removeItem(HISTORY_STORAGE_KEY);
             }}
           />
@@ -344,9 +360,15 @@ export default function EquityIQApp() {
       <LoginModal
         isOpen={isAuthOpen}
         currentUser={authUser}
-        onClose={() => setIsAuthOpen(false)}
+        required={isAuthRequired}
+        onClose={() => {
+          if (!isAuthRequired) setIsAuthOpen(false);
+        }}
         onAuthenticated={(u) => {
           setAuthUser(u);
+          setIsAuthRequired(false);
+          setIsAuthOpen(false);
+          setSessions(loadUserSessions(u.email));
           if (u.role === "analyst" && (activeNav === "documents" || activeNav === "monitoring")) {
             setActiveNav("home");
           }

@@ -5,8 +5,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "EquityIQ | Enterprise Financial RAG & Agentic AI Platform",
-  description: "Enterprise AI-powered financial research, hybrid RAG, and multi-agent orchestration for Indian equities.",
+  title: "WarrenGPT | Enterprise Financial RAG & Agentic AI Platform",
+  description: "WarrenGPT — Enterprise AI-powered financial research, hybrid RAG, and multi-agent orchestration for Indian equities.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

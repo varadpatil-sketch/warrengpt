@@ -7,6 +7,7 @@ import { AuthUser, loginUser } from "@/lib/api";
 interface LoginModalProps {
   isOpen: boolean;
   currentUser: AuthUser;
+  required?: boolean;
   onClose: () => void;
   onAuthenticated: (user: AuthUser) => void;
 }
@@ -14,6 +15,7 @@ interface LoginModalProps {
 export function LoginModal({
   isOpen,
   currentUser,
+  required = false,
   onClose,
   onAuthenticated,
 }: LoginModalProps) {
@@ -42,13 +44,22 @@ export function LoginModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0F0F0F] p-6 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
-            <Shield className="h-4 w-4 text-[#3B82F6]" />
-            Workspace Authentication &amp; Role Access
+          <div>
+            <div className="flex items-center gap-2 text-sm font-bold text-[#F1F5F9]">
+              <Shield className="h-4 w-4 text-[#3B82F6]" />
+              WarrenGPT — Workspace Authentication
+            </div>
+            {required && (
+              <p className="mt-1 text-[11px] text-[#94A3B8]">
+                Select Analyst or Admin to sign in to WarrenGPT and save your workspace chats.
+              </p>
+            )}
           </div>
-          <button type="button" onClick={onClose} className="text-[#94A3B8] hover:text-white">
-            <X className="h-4 w-4" />
-          </button>
+          {!required && (
+            <button type="button" onClick={onClose} className="text-[#94A3B8] hover:text-white">
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
 
         <div className="mb-4 grid grid-cols-2 gap-2.5">

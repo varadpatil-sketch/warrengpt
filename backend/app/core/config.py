@@ -15,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = "AlphaLens AI"
+    app_name: str = "WarrenGPT"
     app_env: Literal["development", "staging", "production", "test"] = "development"
     log_level: str = "INFO"
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"

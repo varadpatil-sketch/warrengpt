@@ -48,7 +48,7 @@ async def lifespan(app: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="AlphaLens AI — Equity Research & Hybrid RAG API",
+        title="WarrenGPT — Equity Research & Hybrid RAG API",
         version="0.1.0",
         description="Production-grade Stock Market Hybrid RAG (Qdrant + BM25 + RRF) & LangGraph Multi-Agent System",
         lifespan=lifespan,
